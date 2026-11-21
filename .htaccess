@@ -1,0 +1,2 @@
+# Si le projet entier est déposé dans le dossier web par erreur, rien hors de public/ ne doit être servi.
+Require all denied

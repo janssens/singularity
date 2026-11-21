@@ -1,0 +1,18 @@
+config.php
+storage/*.sqlite*
+storage/cron.lock
+storage/originals/*
+storage/private/*
+storage/logs/*
+!storage/**/.keep
+public/media/*
+!public/media/.keep
+public/photo/*
+!public/photo/.keep
+public/jours/
+public/index.html
+public/@*.html
+public/pwa/*.png
+
+# Docker (test local)
+.env

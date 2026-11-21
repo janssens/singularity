@@ -1,0 +1,37 @@
+# Test local : docker compose up --build
+#   Site    : http://localhost:8090
+#   MailHog : http://localhost:8026  (tous les emails envoyés par l'appli)
+name: singularite
+
+x-app: &app
+  build:
+    context: ./docker
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  image: singularite-dev
+  volumes:
+    - ./:/var/www/singularite
+  environment:
+    SINGULARITE_CONFIG: /var/www/singularite/docker/config.docker.php
+    TZ: Europe/Paris
+    BASE_URL: http://localhost:${APP_PORT:-8090}
+  depends_on:
+    - mailhog
+
+services:
+  app:
+    <<: *app
+    ports:
+      - "${APP_PORT:-8090}:80"
+
+  # Équivalent du cron cPanel (*/15 en production ; 60 s par défaut ici pour tester plus vite)
+  cron:
+    <<: *app
+    user: app
+    command: ["sh", "-c", "while :; do php bin/cron.php -v; sleep ${CRON_INTERVAL:-60}; done"]
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "${MAILHOG_PORT:-8026}:8025"
