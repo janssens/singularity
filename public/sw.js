@@ -1,11 +1,11 @@
 /* Service worker Singularité : cache des dernières images vues, pages hors ligne, file d'envoi. */
 'use strict';
-importScripts('/assets/queue.js?v=3');
+importScripts('/assets/queue.js?v=4');
 
-var V = 'v3';
+var V = 'v4';
 var STATIC = 'sg-static-' + V, PAGES = 'sg-pages-' + V, IMAGES = 'sg-img-' + V;
 var MAX_IMAGES = 200, MAX_PAGES = 50;
-var SHELL = ['/assets/style.css?v=3', '/assets/fonts/instrument-sans.woff2', '/assets/fonts/instrument-serif.woff2', '/assets/fonts/instrument-serif-italic.woff2', '/assets/app.js?v=3', '/assets/upload.js?v=3', '/assets/queue.js?v=3', '/pwa/icon.svg', '/offline.html'];
+var SHELL = ['/assets/style.css?v=4', '/assets/fonts/instrument-sans.woff2', '/assets/fonts/instrument-serif.woff2', '/assets/fonts/instrument-serif-italic.woff2', '/assets/app.js?v=3', '/assets/upload.js?v=4', '/assets/queue.js?v=4', '/pwa/icon.svg', '/offline.html'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(STATIC).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

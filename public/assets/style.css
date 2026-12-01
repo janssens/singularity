@@ -149,6 +149,10 @@ legend { font-size: .72rem; font-weight: 500; text-transform: uppercase; letter-
 .danger-zone summary { cursor: pointer; color: var(--danger); }
 .preview img { max-height: 320px; width: auto; margin: 0 0 1rem; }
 .queue li { font-size: .85rem; color: var(--muted); }
+.autre-date { margin: 0 0 1.4rem; }
+.autre-date summary { cursor: pointer; }
+.autre-date[open] summary { margin-bottom: .7rem; }
+.autre-date .small { margin: .1rem 0 1rem; }
 .admin-preview { max-height: 60vh; width: auto; }
 
 /* Charte : manifeste, engagements, informations pratiques */

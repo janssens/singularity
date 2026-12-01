@@ -78,6 +78,7 @@ L'auteur voit toujours ses propres images. Seules les images publiques ont des p
 | Élément | Règle |
 |---|---|
 | File FIFO | Chaque nouvelle image reçoit le prochain jour libre de son auteur. Au plus 1 publication par jour et par personne. Supprimer une image en attente libère son jour, qui reste vide. |
+| Rattrapage | Sur « Publier », l'accordéon « Publier à une autre date » propose les jours passés sans photo de vous, depuis votre arrivée sur le site (« aujourd'hui » par défaut). La photo paraît immédiatement à la date choisie — sans consommer le créneau du jour — et jamais dans le futur. |
 | Suppression d'une photo publiée | Différée au lendemain (exécutée par le cron), annulable d'ici là. |
 | Première photo | Il faut une charte validée (lien email + case à cocher), puis la modération de l'admin. L'admin reçoit l'image en pièce jointe et deux liens signés, *accepter* et *bannir*. Ces liens mènent à une page de confirmation (POST), pour que les antivirus qui ouvrent les liens ne déclenchent rien. |
 | Signalement | Ouvert à tous, avec limitation de débit. Il envoie le même email à l'admin. |

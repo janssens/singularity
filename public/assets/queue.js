@@ -31,6 +31,7 @@ var SGQueue = (function () {
           var fd = new FormData();
           fd.append('photo', it.blob, it.name || 'photo.jpg');
           fd.append('titre', it.titre || '');
+          if (it.jour) fd.append('jour', it.jour);
           fd.append('csrf', it.csrf || '');
           return fetch('/api/upload', { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json' } })
             .then(function (r) {

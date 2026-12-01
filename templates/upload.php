@@ -22,6 +22,18 @@
       <label>Photo<input type="file" name="photo" accept="image/jpeg" required></label>
       <div class="preview" hidden><img alt=""></div>
       <label>Titre <span class="small">(140 caractères max)</span><input type="text" name="titre" maxlength="140"></label>
+      <?php if (!empty($dates)): ?>
+      <details class="autre-date">
+        <summary>Publier à une autre date</summary>
+        <p class="small">Complétez un jour passé sans photo de vous, depuis votre arrivée : elle apparaîtra à cette date. On ne peut pas publier dans le futur.</p>
+        <label>Date
+          <select name="jour">
+            <option value=""><?= h($dateDefaut ?? 'Aujourd\'hui (par défaut)') ?></option>
+            <?php foreach ($dates as $d): ?><option value="<?= h($d) ?>"><?= h(U::frDate($d)) ?></option><?php endforeach ?>
+          </select>
+        </label>
+      </details>
+      <?php endif ?>
       <button type="submit">Envoyer</button>
       <p class="status small" role="status" aria-live="polite"></p>
     </form>
@@ -29,6 +41,6 @@
       <h2>En attente de connexion</h2>
       <ul></ul>
     </div>
-    <script src="/assets/upload.js?v=3" defer></script>
+    <script src="/assets/upload.js?v=4" defer></script>
   <?php endif ?>
 </section>

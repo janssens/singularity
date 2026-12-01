@@ -43,6 +43,7 @@ Voici le markdown des spécifications fonctionnelles et techniques :
 - Les images supplémentaires sont stockées en file d'attente FIFO
 - Dépilement automatique jour après jour
 - **Suppression** : laisse un "vide" le jour concerné (pas de remplacement immédiat)
+- **Rattrapage** : à l'envoi, l'utilisateur peut occuper un jour passé libre (sélecteur replié « Publier à une autre date », « aujourd'hui » par défaut) ; publication immédiate à cette date ; jamais dans le futur
 
 ---
 
@@ -61,6 +62,7 @@ Voici le markdown des spécifications fonctionnelles et techniques :
 2. Upload direct de l'image (JPEG, 5 Mo max)
 3. **Mode hors ligne** : file d'attente locale, synchronisation automatique au retour en ligne
 4. Installable (manifest PWA), cache des dernières images vues
+5. **Rattrapage** : « Publier à une autre date » — le jour choisi (passé et libre, depuis l'arrivée du compte) accompagne l'envoi, y compris hors ligne
 
 ---
 

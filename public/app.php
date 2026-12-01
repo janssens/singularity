@@ -42,6 +42,18 @@ function notFound(): never
     View::message('Introuvable', 'Cette page n\'existe pas ou n\'est pas visible.', 404, '/', 'Retour à l\'accueil');
 }
 
+/** Page « Publier » : jours passés libres + libellé du choix par défaut (aujourd'hui, ou la file). */
+function uploadVars(?array $u): array
+{
+    if (!$u) return [[], "Aujourd'hui (par défaut)"];
+    $dates = Gallery::freeDates($u);
+    $last = Db::val('SELECT MAX(date_prevue) FROM images WHERE auteur_id = ?', [$u['id']]);
+    $defaut = ($last && $last >= U::today())
+        ? 'En file (par défaut) : publication prévue le ' . U::frDate(U::addDays($last, 1))
+        : "Aujourd'hui (par défaut)";
+    return [$dates, $defaut];
+}
+
 $FLASH = [
     'pseudo' => 'Pseudo modifié.', 'vis' => 'Visibilité enregistrée.', 'del' => 'Demande de suppression enregistrée.',
     'q' => 'Photo retirée de la file d\'attente.', 'pub' => 'Photo publiée !', 'file' => 'Photo ajoutée à votre file d\'attente.',
@@ -189,7 +201,8 @@ if ($path === '/compte/supprimer') {
 
 // ---------------------------------------------------------------- publication (PWA)
 if ($path === '/publier') {
-    View::out('upload', ['title' => 'Publier', 'flash' => $FLASH[$_GET['ok'] ?? ''] ?? null]);
+    [$dates, $dateDefaut] = uploadVars(Auth::user());
+    View::out('upload', ['title' => 'Publier', 'flash' => $FLASH[$_GET['ok'] ?? ''] ?? null, 'dates' => $dates, 'dateDefaut' => $dateDefaut]);
 }
 
 if ($path === '/api/upload') {
@@ -201,13 +214,16 @@ if ($path === '/api/upload') {
         $code = $f['error'] ?? UPLOAD_ERR_NO_FILE;
         $err = in_array($code, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) ? 'Image trop lourde (5 Mo maximum).' : 'Aucun fichier reçu.';
     }
-    $res = $err ?? Gallery::submit($u, (string)file_get_contents($f['tmp_name']), (string)($_POST['titre'] ?? ''));
+    $res = $err ?? Gallery::submit($u, (string)file_get_contents($f['tmp_name']), (string)($_POST['titre'] ?? ''), (string)($_POST['jour'] ?? ''));
     if (is_string($res)) {
         if (U::wantsJson()) U::json(['error' => $res], 422);
-        View::out('upload', ['title' => 'Publier', 'error' => $res], 422);
+        [$dDates, $dDefaut] = uploadVars($u);
+        View::out('upload', ['title' => 'Publier', 'error' => $res, 'dates' => $dDates, 'dateDefaut' => $dDefaut], 422);
     }
     $published = $res['statut'] === 'publiee';
+    $retro = $published && $res['jour_publication'] && $res['jour_publication'] < U::today();
     $msg = match (true) {
+        $retro => 'Photo publiée pour le ' . U::frDate($res['jour_publication']) . ' !',
         $published => 'Photo publiée !',
         !$u['charte_validee'] => 'Photo reçue : elle sera publiée après validation de la charte puis vérification par l\'équipe.',
         (bool)$res['a_moderer'] => 'Photo reçue : elle sera publiée après vérification par l\'équipe.',

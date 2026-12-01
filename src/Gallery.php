@@ -55,23 +55,48 @@ final class Gallery
 
     // ------------------------------------------------------------------ soumission & file FIFO
 
-    /** @return array|string image créée, ou message d'erreur */
-    public static function submit(array $user, string $data, string $titre)
+    /**
+     * Jours passés libres, pour publier a posteriori : de la veille jusqu'à l'arrivée du
+     * compte, sans aucune photo occupant ce jour (créneau attribué ou jour déjà paru).
+     * @return array<string> jours Y-m-d, du plus récent au plus ancien
+     */
+    public static function freeDates(array $user): array
+    {
+        // Le rattrapage publie immédiatement à la date choisie : réservé aux comptes qui le peuvent.
+        if (!$user['charte_validee'] || !$user['approuve']) return [];
+        $start = date('Y-m-d', (int)$user['created_at']);
+        $taken = [];
+        foreach (Db::all('SELECT date_prevue AS d FROM images WHERE auteur_id = ?
+                          UNION SELECT jour_publication FROM images WHERE auteur_id = ? AND jour_publication IS NOT NULL',
+            [$user['id'], $user['id']]) as $r) $taken[$r['d']] = true;
+        $out = [];
+        for ($d = U::addDays(U::today(), -1); $d >= $start && count($out) < 500; $d = U::addDays($d, -1)) {
+            if (!isset($taken[$d])) $out[] = $d;
+        }
+        return $out;
+    }
+
+    /**
+     * @param string|null $jour jour passé libre demandé (rattrapage) ; sinon comportement par défaut
+     * @return array|string image créée, ou message d'erreur
+     */
+    public static function submit(array $user, string $data, string $titre, ?string $jour = null)
     {
         if ($user['banni'] || Users::isBanned($user['email_hash'])) return 'Ce compte ne peut plus publier.';
         if ($err = Images::check($data)) return $err;
 
         $titre = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $titre) ?? '';
         $titre = mb_substr(trim(preg_replace('/\s+/u', ' ', $titre)), 0, 140);
+        $jour = self::validBackdate($user, $jour);
 
         do { $id = U::rid(10); } while (Db::val('SELECT 1 FROM images WHERE id = ?', [$id]));
         $dims = Images::process($id, $data);
 
         try {
-            Db::tx(function () use ($user, $id, $titre, $dims) {
+            Db::tx(function () use ($user, $id, $titre, $dims, $jour) {
                 $last = Db::val('SELECT MAX(date_prevue) FROM images WHERE auteur_id = ?', [$user['id']]);
                 $today = U::today();
-                $slot = ($last && $last >= $today) ? U::addDays($last, 1) : $today;
+                $slot = $jour ?? (($last && $last >= $today) ? U::addDays($last, 1) : $today);
                 $needMod = !$user['approuve'] && !Db::val(
                     "SELECT 1 FROM images WHERE auteur_id = ? AND a_moderer = 1 AND statut = 'en_attente'", [$user['id']]);
                 Db::q('INSERT INTO images(id, auteur_id, titre, width, height, tw, th, date_creation, date_prevue, a_moderer)
@@ -80,13 +105,35 @@ final class Gallery
             });
         } catch (Throwable $e) {
             Images::deleteFiles($id);
+            // Course : le jour demandé vient d'être pris par un autre envoi du même compte
+            if (str_contains($e->getMessage(), 'UNIQUE constraint failed') && str_contains($e->getMessage(), 'date_prevue')) {
+                return 'Ce jour n\'est plus libre : rechargez la page et choisissez-en un autre.';
+            }
             throw $e;
         }
 
         $img = self::get($id);
         if ($img['a_moderer'] && $user['charte_validee']) self::sendModeration($img, 'premiere');
-        self::publishDue((int)$user['id']);
+        if ($jour) self::publish($id, $jour); // rattrapage : publication immédiate, à la date choisie
+        else self::publishDue((int)$user['id']);
         return self::get($id);
+    }
+
+    /**
+     * Jour de rattrapage demandé : accepté seulement s'il est strictement passé,
+     * postérieur à l'arrivée du compte, encore libre, et si la publication peut être
+     * immédiate (charte validée, compte approuvé). Sinon null : la date est ignorée,
+     * sans bloquer l'envoi, et l'image suit le comportement par défaut.
+     */
+    private static function validBackdate(array $user, ?string $jour): ?string
+    {
+        $jour = trim((string)$jour);
+        if ($jour === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $jour)) return null;
+        if (!$user['charte_validee'] || !$user['approuve']) return null;
+        if ($jour >= U::today()) return null; // ni aujourd'hui (c'est le défaut), ni le futur
+        if ($jour < date('Y-m-d', (int)$user['created_at'])) return null;
+        if (Db::val('SELECT 1 FROM images WHERE auteur_id = ? AND (date_prevue = ? OR jour_publication = ?)', [$user['id'], $jour, $jour])) return null;
+        return $jour;
     }
 
     /** Après validation de la charte : la première photo part en modération. */
@@ -115,10 +162,11 @@ final class Gallery
         return $n;
     }
 
-    private static function publish(string $id): void
+    /** $jour fixe la ligne du jour où la photo paraît (rattrapage) ; sinon le jour même. */
+    private static function publish(string $id, ?string $jour = null): void
     {
         Db::q("UPDATE images SET statut = 'publiee', date_publication = ?, jour_publication = ?, a_moderer = 0, dirty = 1 WHERE id = ?",
-            [time(), U::today(), $id]);
+            [time(), $jour ?: U::today(), $id]);
         $img = self::get($id);
         Images::place($id, $img['vis_eff'] === 'public');
         Db::q('UPDATE users SET profile_dirty = 1 WHERE id = ?', [$img['auteur_id']]);
@@ -365,7 +413,9 @@ final class Gallery
     public static function profile(array $author, ?array $viewer): array
     {
         [$vis, $p] = self::visSql($viewer);
-        return Db::all(self::SEL . " WHERE i.auteur_id = ? AND i.statut = 'publiee' AND $vis ORDER BY i.date_publication DESC",
+        // Par jour de publication (la date occupée) puis par heure réelle : le profil suit le calendrier
+        return Db::all(self::SEL . " WHERE i.auteur_id = ? AND i.statut = 'publiee' AND $vis
+                        ORDER BY i.jour_publication DESC, i.date_publication DESC",
             array_merge([$author['id']], $p));
     }
 

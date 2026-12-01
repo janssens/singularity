@@ -4,7 +4,7 @@
   var form = document.getElementById('upload');
   if (!form || !window.fetch || !window.indexedDB) return;
   var s = document.createElement('script');
-  s.src = '/assets/queue.js?v=3';
+  s.src = '/assets/queue.js?v=4';
   s.onload = init;
   document.head.appendChild(s);
 
@@ -13,7 +13,24 @@
     var input = form.querySelector('input[type=file]');
     var prev = form.querySelector('.preview');
     var queueBox = document.querySelector('.queue');
+    var jourSel = form.querySelector('select[name=jour]');
+    var dateBox = form.querySelector('.autre-date');
     var MAX = 5 * 1024 * 1024;
+
+    function jourChoisi() { return jourSel ? jourSel.value : ''; }
+
+    // Après un envoi : le jour choisi est désormais occupé, on le retire du sélecteur.
+    function resetJour() {
+      if (jourSel) {
+        var used = jourSel.value;
+        if (used) {
+          var opt = jourSel.querySelector('option[value="' + used + '"]');
+          if (opt) opt.remove();
+        }
+        jourSel.value = '';
+      }
+      if (dateBox) dateBox.open = false;
+    }
 
     input.addEventListener('change', function () {
       var f = input.files[0];
@@ -31,7 +48,9 @@
         queueBox.querySelector('ul').innerHTML = '';
         items.forEach(function (it) {
           var li = document.createElement('li');
-          li.textContent = (it.titre || 'Sans titre') + ' — ' + new Date(it.date).toLocaleString('fr-FR');
+          var txt = (it.titre || 'Sans titre');
+          if (it.jour) txt += ' — pour le ' + new Date(it.jour + 'T12:00').toLocaleDateString('fr-FR');
+          li.textContent = txt + ' — ' + new Date(it.date).toLocaleString('fr-FR');
           queueBox.querySelector('ul').appendChild(li);
         });
       });
@@ -46,9 +65,9 @@
     }
 
     function enqueue(f, titre) {
-      return SGQueue.add({ blob: f, name: f.name, titre: titre, csrf: form.csrf.value, date: Date.now() }).then(function () {
+      return SGQueue.add({ blob: f, name: f.name, titre: titre, csrf: form.csrf.value, date: Date.now(), jour: jourChoisi() }).then(function () {
         status.textContent = 'Hors ligne : la photo sera envoyée automatiquement au retour de la connexion.';
-        form.reset(); prev.hidden = true;
+        resetJour(); form.reset(); prev.hidden = true;
         renderQueue();
         navigator.serviceWorker && navigator.serviceWorker.ready.then(function (r) { return r.sync && r.sync.register('sg-upload'); }).catch(function () {});
       });
@@ -69,6 +88,7 @@
             var a = document.createElement('a');
             a.href = '/photo/' + res.d.id; a.textContent = res.d.message;
             status.appendChild(a);
+            resetJour();
             form.reset(); prev.hidden = true;
           } else {
             status.textContent = res.d.error || 'Erreur.';
